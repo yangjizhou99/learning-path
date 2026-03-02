@@ -96,8 +96,9 @@ function renderMethods(methods) {
 
     // 步骤列表
     steps.forEach((step, i) => {
+        const hasMaterial = step.material;
         html += `
-      <div class="method-step">
+      <div class="method-step" id="step-${i}">
         <div class="method-step-header">
           <div class="method-step-number">${i + 1}</div>
           <div class="method-step-title">${escapeHtml(step.title)}</div>
@@ -106,6 +107,15 @@ function renderMethods(methods) {
           <p>${escapeHtml(step.description)}</p>
           ${step.practice ? `<p style="margin-top:8px"><strong>🏋️ 练习：</strong>${escapeHtml(step.practice)}</p>` : ''}
           ${step.tips ? `<p style="margin-top:6px"><strong>💡 提示：</strong>${escapeHtml(step.tips)}</p>` : ''}
+          <div style="margin-top:12px">
+            ${hasMaterial
+                ? `<button class="btn btn-material" onclick="toggleMaterial(${i})">📚 查看学习材料 <span class="material-toggle-icon" id="toggleIcon-${i}">▼</span></button>`
+                : `<button class="btn btn-material" id="genBtn-${i}" onclick="generateMaterial(${i})">📚 生成学习材料</button>`
+            }
+          </div>
+          <div class="material-section ${hasMaterial ? '' : 'hidden'}" id="material-${i}">
+            ${hasMaterial ? renderMaterial(step.material) : ''}
+          </div>
         </div>
       </div>`;
     });
@@ -126,6 +136,196 @@ function renderMethods(methods) {
     </div>`;
 
     el.innerHTML = html;
+}
+
+// ========== 学习材料（分段生成） ==========
+async function generateMaterial(stepIndex) {
+    const btn = document.getElementById(`genBtn-${stepIndex}`);
+    const step = stageData.methods.steps[stepIndex];
+    const container = document.getElementById(`material-${stepIndex}`);
+
+    // 初始化 material 对象
+    if (!step.material) step.material = {};
+
+    btn.disabled = true;
+    container.classList.remove('hidden');
+
+    const stagePath = getStagePath(pathData.stages, stageData.id);
+    const basePayload = {
+        goal: pathData.title,
+        stagePath,
+        stageInfo: { title: stageData.title, description: stageData.description },
+        stepInfo: {
+            title: step.title,
+            description: step.description,
+            practice: step.practice || '',
+            tips: step.tips || ''
+        }
+    };
+
+    // ---- 第1段：知识讲解 ----
+    btn.innerHTML = '⏳ 生成知识讲解... (1/3)';
+    container.innerHTML = '<div class="material-loading">📖 正在生成知识讲解...</div>';
+    try {
+        const res1 = await apiCall('/api/stage/material/explain', basePayload);
+        step.material.explanation = res1.explanation;
+        step.material.keyPoints = res1.keyPoints;
+        savePath(pathData);
+        container.innerHTML = renderMaterial(step.material);
+    } catch (err) {
+        container.innerHTML = `<div class="material-error">❌ 知识讲解生成失败：${escapeHtml(err.message)} <button class="btn btn-material" onclick="generateMaterial(${stepIndex})">🔄 重试</button></div>`;
+        btn.disabled = false;
+        btn.innerHTML = '📚 生成学习材料';
+        return;
+    }
+
+    // ---- 第2段：示例 ----
+    btn.innerHTML = '⏳ 生成示例... (2/3)';
+    container.innerHTML = renderMaterial(step.material) + '<div class="material-loading">💡 正在生成示例...</div>';
+    try {
+        const res2 = await apiCall('/api/stage/material/examples', {
+            ...basePayload,
+            explanation: (step.material.explanation || '').substring(0, 300)
+        });
+        step.material.examples = res2.examples;
+        savePath(pathData);
+        container.innerHTML = renderMaterial(step.material);
+    } catch (err) {
+        showToast('示例生成失败，已保留已完成部分', 'error');
+    }
+
+    // ---- 第3段：练习题 ----
+    btn.innerHTML = '⏳ 生成练习题... (3/3)';
+    container.innerHTML = renderMaterial(step.material) + '<div class="material-loading">✏️ 正在生成练习题...</div>';
+    try {
+        const res3 = await apiCall('/api/stage/material/exercises', {
+            ...basePayload,
+            explanation: (step.material.explanation || '').substring(0, 300)
+        });
+        step.material.exercises = res3.exercises;
+        step.material.summary = res3.summary;
+        savePath(pathData);
+        container.innerHTML = renderMaterial(step.material);
+    } catch (err) {
+        showToast('练习题生成失败，已保留已完成部分', 'error');
+    }
+
+    // 替换按钮为折叠切换
+    btn.outerHTML = `<button class="btn btn-material" onclick="toggleMaterial(${stepIndex})">📚 查看学习材料 <span class="material-toggle-icon" id="toggleIcon-${stepIndex}">▲</span></button>`;
+    container.innerHTML = renderMaterial(step.material);
+}
+
+function toggleMaterial(stepIndex) {
+    const container = document.getElementById(`material-${stepIndex}`);
+    const icon = document.getElementById(`toggleIcon-${stepIndex}`);
+    if (container.classList.contains('hidden')) {
+        container.classList.remove('hidden');
+        if (icon) icon.textContent = '▲';
+    } else {
+        container.classList.add('hidden');
+        if (icon) icon.textContent = '▼';
+    }
+}
+
+function renderMaterial(material) {
+    let html = '';
+
+    // 知识讲解
+    if (material.explanation) {
+        html += `
+        <div class="material-block">
+          <h4>📖 知识讲解</h4>
+          <div class="material-text">${formatText(material.explanation)}</div>
+        </div>`;
+    }
+
+    // 关键术语
+    if (material.keyPoints && material.keyPoints.length) {
+        html += `<div class="material-block"><h4>🔑 关键概念</h4>`;
+        material.keyPoints.forEach(kp => {
+            html += `
+            <div class="material-keypoint">
+              <div class="keypoint-term">${escapeHtml(kp.term)}</div>
+              <div class="keypoint-def">${escapeHtml(kp.definition)}</div>
+              ${kp.example ? `<div class="keypoint-example">例：${escapeHtml(kp.example)}</div>` : ''}
+            </div>`;
+        });
+        html += `</div>`;
+    }
+
+    // 示例
+    if (material.examples && material.examples.length) {
+        html += `<div class="material-block"><h4>💡 示例</h4>`;
+        material.examples.forEach(ex => {
+            html += `
+            <div class="material-example">
+              <div class="material-example-title">${escapeHtml(ex.title)}</div>
+              <div class="material-text">${formatText(ex.content)}</div>
+            </div>`;
+        });
+        html += `</div>`;
+    }
+
+    // 练习题
+    if (material.exercises && material.exercises.length) {
+        html += `<div class="material-block"><h4>✏️ 练习题</h4>`;
+        material.exercises.forEach((ex, i) => {
+            html += `
+            <div class="material-exercise">
+              <div class="exercise-question">${i + 1}. ${escapeHtml(ex.question)}</div>
+              <div class="exercise-options" id="exOpts-${i}">
+                ${(ex.options || []).map((opt, oi) => `
+                  <div class="exercise-option" onclick="checkAnswer(this, '${escapeAttr(ex.answer)}', '${escapeAttr(opt.charAt(0))}', 'exExpl-${i}')">${escapeHtml(opt)}</div>
+                `).join('')}
+              </div>
+              <div class="exercise-explanation hidden" id="exExpl-${i}">
+                <strong>解析：</strong>${escapeHtml(ex.explanation || '')}
+              </div>
+            </div>`;
+        });
+        html += `</div>`;
+    }
+
+    // 总结
+    if (material.summary) {
+        html += `
+        <div class="material-block material-summary">
+          <strong>📌 要点总结：</strong>${escapeHtml(material.summary)}
+        </div>`;
+    }
+
+    return html;
+}
+
+function checkAnswer(el, correctAnswer, selectedLetter, explId) {
+    const parent = el.parentElement;
+    // 防止重复点击
+    if (parent.classList.contains('answered')) return;
+    parent.classList.add('answered');
+
+    const correct = selectedLetter.toUpperCase() === correctAnswer.toUpperCase();
+    el.classList.add(correct ? 'correct' : 'wrong');
+
+    // 高亮正确答案
+    if (!correct) {
+        parent.querySelectorAll('.exercise-option').forEach(opt => {
+            if (opt.textContent.charAt(0).toUpperCase() === correctAnswer.toUpperCase()) {
+                opt.classList.add('correct');
+            }
+        });
+    }
+
+    // 显示解析
+    const expl = document.getElementById(explId);
+    if (expl) expl.classList.remove('hidden');
+}
+
+function escapeAttr(str) {
+    return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function formatText(text) {
+    return escapeHtml(text).replace(/\n/g, '<br>');
 }
 
 function renderChildren() {
