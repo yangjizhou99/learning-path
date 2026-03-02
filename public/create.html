@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>创建学习路径 — 学习路径</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <button class="nav-back" onclick="navigateTo('index.html')">← 返回首页</button>
+
+        <header class="app-header" style="padding-top:16px">
+            <h1>✨ 创建学习路径</h1>
+        </header>
+
+        <!-- 步骤条 -->
+        <div class="steps-bar" id="stepsBar">
+            <div class="step-item active" data-step="1">
+                <div class="step-wrapper">
+                    <div class="step-circle">1</div>
+                </div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step-item" data-step="2">
+                <div class="step-wrapper">
+                    <div class="step-circle">2</div>
+                </div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step-item" data-step="3">
+                <div class="step-wrapper">
+                    <div class="step-circle">3</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 步骤1：输入目标 -->
+        <div id="step1" class="step-content">
+            <div class="glass-card">
+                <h3 class="section-title">描述你的学习目标</h3>
+                <div class="form-group">
+                    <label class="form-label">学习目标 *</label>
+                    <input type="text" class="form-input" id="goalTitle" placeholder="例如：学会 Python 基础编程"
+                        maxlength="100">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">详细描述（可选）</label>
+                    <textarea class="form-textarea" id="goalDesc"
+                        placeholder="告诉 AI 更多细节，比如你想用来做什么、有什么特定要求等"></textarea>
+                </div>
+                <button class="btn btn-primary" id="step1Next" style="width:100%">下一步：AI 提问 →</button>
+            </div>
+        </div>
+
+        <!-- 步骤2：回答问题 -->
+        <div id="step2" class="step-content hidden">
+            <div class="glass-card">
+                <h3 class="section-title">回答以下问题</h3>
+                <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:20px">AI 需要更多了解你的情况，以定制最适合你的学习路径
+                </p>
+                <div id="questionsContainer"></div>
+                <div class="btn-group mt-24">
+                    <button class="btn btn-secondary" id="step2Back">← 上一步</button>
+                    <button class="btn btn-primary" id="step2Next" style="flex:1">生成学习大纲 →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 步骤3：审核大纲 -->
+        <div id="step3" class="step-content hidden">
+            <div class="glass-card">
+                <h3 class="section-title">学习大纲预览</h3>
+                <div id="outlineContainer"></div>
+                <div class="form-group mt-24">
+                    <label class="form-label">修改意见（可选）</label>
+                    <textarea class="form-textarea" id="feedbackText" placeholder="如果对大纲不满意，写下你的修改意见"></textarea>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-secondary" id="regenerateBtn">🔄 重新生成</button>
+                    <button class="btn btn-secondary" id="applyFeedbackBtn">✏️ 按意见修改</button>
+                    <button class="btn btn-primary" id="confirmOutlineBtn" style="flex:1">✅ 确认并创建</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script src="js/create.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>阶段学习 — 学习路径</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <button class="nav-back" id="backBtn">← 返回路径</button>
+
+        <div id="stageHeader"></div>
+        <div id="methodsSection"></div>
+
+        <!-- 分解弹窗 -->
+        <div class="modal-overlay" id="decomposeModal">
+            <div class="modal">
+                <h3>🔽 分解此阶段</h3>
+                <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:16px">描述你希望如何分解这个阶段，AI
+                    会为你生成更简单的子阶段</p>
+                <div class="form-group">
+                    <textarea class="form-textarea" id="decomposeInput"
+                        placeholder="例如：我不理解循环的概念，希望先从最简单的重复操作开始，然后再学 for 循环和 while 循环"></textarea>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+                    <button class="btn btn-primary" id="decomposeSubmit" style="flex:1">生成子阶段</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script src="js/stage.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "learning-path",
+  "version": "1.0.0",
+  "description": "AI驱动的学习路径规划工具",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [],
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1"
+  }
+}
