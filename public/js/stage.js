@@ -4,6 +4,7 @@
 
 let pathData = null;
 let stageData = null;
+let currentStepIndexForLink = -1;
 
 document.addEventListener('DOMContentLoaded', () => {
     const pathId = getParam('pathId');
@@ -34,6 +35,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('backBtn').onclick = () => navigateTo('path.html', { id: pathId });
     document.getElementById('decomposeSubmit').addEventListener('click', handleDecompose);
+
+    const confirmAddLinkBtn = document.getElementById('confirmAddLinkBtn');
+    if (confirmAddLinkBtn) {
+        confirmAddLinkBtn.addEventListener('click', confirmAddLink);
+    }
 
     renderHeader();
 
@@ -107,14 +113,15 @@ function renderMethods(methods) {
           <p>${escapeHtml(step.description)}</p>
           ${step.practice ? `<p style="margin-top:8px"><strong>🏋️ 练习：</strong>${escapeHtml(step.practice)}</p>` : ''}
           ${step.tips ? `<p style="margin-top:6px"><strong>💡 提示：</strong>${escapeHtml(step.tips)}</p>` : ''}
-          <div style="margin-top:12px">
+          <div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             ${hasMaterial
                 ? `<button class="btn btn-material" onclick="toggleMaterial(${i})">📚 查看学习材料 <span class="material-toggle-icon" id="toggleIcon-${i}">▼</span></button>`
-                : `<button class="btn btn-material" id="genBtn-${i}" onclick="generateMaterial(${i})">📚 生成学习材料</button>`
+                : `<button class="btn btn-material" id="genBtn-${i}" onclick="generateMaterial(${i})">📚 AI 生成材料</button>`
             }
+            <button class="btn btn-secondary" onclick="openAddLinkModal(${i})" style="padding: 5px 12px; font-size: 0.82rem;">➕ 添加外部链接</button>
           </div>
           <div class="material-section ${hasMaterial ? '' : 'hidden'}" id="material-${i}">
-            ${hasMaterial ? renderMaterial(step.material) : ''}
+            ${hasMaterial ? renderMaterial(step.material, i) : ''}
           </div>
         </div>
       </div>`;
@@ -171,7 +178,7 @@ async function generateMaterial(stepIndex) {
         step.material.explanation = res1.explanation;
         step.material.keyPoints = res1.keyPoints;
         savePath(pathData);
-        container.innerHTML = renderMaterial(step.material);
+        container.innerHTML = renderMaterial(step.material, stepIndex);
     } catch (err) {
         container.innerHTML = `<div class="material-error">❌ 知识讲解生成失败：${escapeHtml(err.message)} <button class="btn btn-material" onclick="generateMaterial(${stepIndex})">🔄 重试</button></div>`;
         btn.disabled = false;
@@ -181,7 +188,7 @@ async function generateMaterial(stepIndex) {
 
     // ---- 第2段：示例 ----
     btn.innerHTML = '⏳ 生成示例... (2/3)';
-    container.innerHTML = renderMaterial(step.material) + '<div class="material-loading">💡 正在生成示例...</div>';
+    container.innerHTML = renderMaterial(step.material, stepIndex) + '<div class="material-loading">💡 正在生成示例...</div>';
     try {
         const res2 = await apiCall('/api/stage/material/examples', {
             ...basePayload,
@@ -189,14 +196,14 @@ async function generateMaterial(stepIndex) {
         });
         step.material.examples = res2.examples;
         savePath(pathData);
-        container.innerHTML = renderMaterial(step.material);
+        container.innerHTML = renderMaterial(step.material, stepIndex);
     } catch (err) {
         showToast('示例生成失败，已保留已完成部分', 'error');
     }
 
     // ---- 第3段：练习题 ----
     btn.innerHTML = '⏳ 生成练习题... (3/3)';
-    container.innerHTML = renderMaterial(step.material) + '<div class="material-loading">✏️ 正在生成练习题...</div>';
+    container.innerHTML = renderMaterial(step.material, stepIndex) + '<div class="material-loading">✏️ 正在生成练习题...</div>';
     try {
         const res3 = await apiCall('/api/stage/material/exercises', {
             ...basePayload,
@@ -205,14 +212,14 @@ async function generateMaterial(stepIndex) {
         step.material.exercises = res3.exercises;
         step.material.summary = res3.summary;
         savePath(pathData);
-        container.innerHTML = renderMaterial(step.material);
+        container.innerHTML = renderMaterial(step.material, stepIndex);
     } catch (err) {
         showToast('练习题生成失败，已保留已完成部分', 'error');
     }
 
     // 替换按钮为折叠切换
     btn.outerHTML = `<button class="btn btn-material" onclick="toggleMaterial(${stepIndex})">📚 查看学习材料 <span class="material-toggle-icon" id="toggleIcon-${stepIndex}">▲</span></button>`;
-    container.innerHTML = renderMaterial(step.material);
+    container.innerHTML = renderMaterial(step.material, stepIndex);
 }
 
 function toggleMaterial(stepIndex) {
@@ -227,7 +234,7 @@ function toggleMaterial(stepIndex) {
     }
 }
 
-function renderMaterial(material) {
+function renderMaterial(material, stepIndex = -1) {
     let html = '';
 
     // 知识讲解
@@ -292,6 +299,18 @@ function renderMaterial(material) {
         <div class="material-block material-summary">
           <strong>📌 要点总结：</strong>${escapeHtml(material.summary)}
         </div>`;
+    }
+
+    // 外部链接
+    if (material.links && material.links.length) {
+        html += `<div class="material-block"><h4>🔗 参考链接</h4><ul style="padding-left:20px;margin-top:8px;">`;
+        material.links.forEach((link, idx) => {
+            html += `<li style="margin-bottom:6px;">
+                <a href="${escapeAttr(link.url)}" target="_blank" style="color:var(--info);text-decoration:none;">${escapeHtml(link.title)}</a>
+                ${stepIndex >= 0 ? `<span style="color:var(--error);cursor:pointer;margin-left:12px;font-size:0.8rem;" onclick="removeLink(${stepIndex}, ${idx})" title="删除">❌</span>` : ''}
+            </li>`;
+        });
+        html += `</ul></div>`;
     }
 
     return html;
@@ -426,6 +445,77 @@ async function handleDecompose() {
 
 function goVerify() {
     navigateTo('verify.html', { pathId: pathData.id, stageId: stageData.id });
+}
+
+// ========== 添加链接 ==========
+function openAddLinkModal(stepIndex) {
+    currentStepIndexForLink = stepIndex;
+    document.getElementById('linkTitleInput').value = '';
+    document.getElementById('linkUrlInput').value = '';
+    document.getElementById('addLinkModal').classList.add('active');
+}
+
+function closeAddLinkModal() {
+    document.getElementById('addLinkModal').classList.remove('active');
+    currentStepIndexForLink = -1;
+}
+
+function confirmAddLink() {
+    if (currentStepIndexForLink < 0) return;
+    const title = document.getElementById('linkTitleInput').value.trim();
+    const url = document.getElementById('linkUrlInput').value.trim();
+
+    if (!title || !url) {
+        showToast('标题和链接均不能为空', 'error');
+        return;
+    }
+
+    // 简单验证链接
+    let finalUrl = url;
+    if (!/^https?:\/\//i.test(finalUrl)) {
+        finalUrl = 'http://' + finalUrl;
+    }
+
+    const step = stageData.methods.steps[currentStepIndexForLink];
+    if (!step.material) {
+        step.material = {};
+    }
+    if (!step.material.links) {
+        step.material.links = [];
+    }
+
+    step.material.links.push({ title, url: finalUrl });
+    savePath(pathData);
+    showToast('链接添加成功', 'success');
+
+    // 重新渲染方法区
+    renderMethods(stageData.methods);
+
+    // 保持该步骤的材料区展开
+    const container = document.getElementById(`material-${currentStepIndexForLink}`);
+    const icon = document.getElementById(`toggleIcon-${currentStepIndexForLink}`);
+    container.classList.remove('hidden');
+    if (icon) icon.textContent = '▲';
+
+    closeAddLinkModal();
+}
+
+function removeLink(stepIndex, linkIndex) {
+    if (confirm('确定要删除这个链接吗？')) {
+        const step = stageData.methods.steps[stepIndex];
+        if (step && step.material && step.material.links) {
+            step.material.links.splice(linkIndex, 1);
+            savePath(pathData);
+            showToast('链接已删除', 'success');
+            renderMethods(stageData.methods);
+
+            // 保持展开
+            const container = document.getElementById(`material-${stepIndex}`);
+            const icon = document.getElementById(`toggleIcon-${stepIndex}`);
+            container.classList.remove('hidden');
+            if (icon) icon.textContent = '▲';
+        }
+    }
 }
 
 function escapeHtml(str) {
